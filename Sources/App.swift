@@ -28,6 +28,9 @@ struct WebView: UIViewRepresentable {
         config.mediaTypesRequiringUserActionForPlayback = []
         config.applicationNameForUserAgent = "Version/17.0 Mobile/15E148 Safari/604.1"
 
+        config.userContentController.addScriptMessageHandler(
+            SponsorBlock(), contentWorld: .page, name: "sponsorblock")
+
         if let url = Bundle.main.url(forResource: "inject", withExtension: "js"),
            let js = try? String(contentsOf: url, encoding: .utf8) {
             config.userContentController.addUserScript(

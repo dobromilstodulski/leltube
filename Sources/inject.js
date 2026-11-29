@@ -29,7 +29,8 @@
 
   // --- Lock screen / CarPlay: previous and next instead of 10s skip ---
   const player = () => document.getElementById('movie_player');
-  const next = () => player()?.nextVideo?.();
+  const click = sel => document.querySelector(sel)?.click();
+  const next = () => player()?.nextVideo ? player().nextVideo() : click('.ytp-next-button');
   // Outside a playlist there is no previous video, so go back a page.
   const previous = () => {
     if (new URLSearchParams(location.search).has('list')) player()?.previousVideo?.();
@@ -38,20 +39,42 @@
   const ms = navigator.mediaSession;
   if (ms) {
     const set = ms.setActionHandler.bind(ms);
+    const ours = { seekbackward: null, seekforward: null, previoustrack: previous, nexttrack: next };
     const apply = () => {
-      for (const [action, handler] of [
-        ['seekbackward', null], ['seekforward', null],
-        ['previoustrack', previous],
-        ['nexttrack', next]
-      ]) { try { set(action, handler); } catch (_) {} }
+      for (const [action, handler] of Object.entries(ours)) {
+        try { set(action, handler); } catch (_) {}
+      }
     };
-    // Stop the site from putting the 10s buttons back.
-    ms.setActionHandler = (action, handler) => {
-      if (['seekbackward', 'seekforward', 'previoustrack', 'nexttrack'].includes(action)) return apply();
-      set(action, handler);
-    };
-    document.addEventListener('playing', apply, true);
+    // Stop the site from replacing these four.
+    ms.setActionHandler = (action, handler) => action in ours ? apply() : set(action, handler);
+    // WebKit and the site can reset them on a track change, so keep reapplying.
+    for (const type of ['playing', 'loadedmetadata', 'durationchange']) {
+      document.addEventListener(type, apply, true);
+    }
+    setInterval(apply, 1000);
   }
+
+  // --- SponsorBlock ---
+  const segments = new Map();
+  document.addEventListener('timeupdate', e => {
+    const video = e.target;
+    const id = player()?.getVideoData?.()?.video_id;
+    if (!id || document.querySelector('.ad-showing')) return;
+    if (!segments.has(id)) {
+      segments.set(id, []);
+      const retry = () => setTimeout(() => segments.delete(id), 30000);
+      window.webkit?.messageHandlers?.sponsorblock?.postMessage(id)
+        .then(list => Array.isArray(list) ? segments.set(id, list) : retry(), retry);
+    }
+    for (const item of segments.get(id)) {
+      if (item.actionType && item.actionType !== 'skip') continue;
+      const [start, end] = item.segment;
+      if (video.currentTime >= start && video.currentTime < end - 0.5) {
+        video.currentTime = Math.min(end, video.duration || end);
+        break;
+      }
+    }
+  }, true);
 
   // --- Fallback: skip any ad that still gets through, hide promos ---
   setInterval(() => {

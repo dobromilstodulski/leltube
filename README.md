@@ -23,3 +23,6 @@ the app has to be refreshed every 7 days.
 - Background play and ad blocking depend on how WebKit and YouTube behave and
   can break after updates. Most fixes go in `Sources/inject.js`.
 - Blocking ads is against YouTube's terms of service.
+
+## SponsorBlock
+Segment data from https://sponsor.ajay.app (CC BY-NC-SA 4.0). Video IDs are sent to that server.
